@@ -38,3 +38,7 @@
       ansible.builtin.apt:
         name: okular
         state: present
+    - name: Install Ghostty
+      ansible.builtin.apt:
+        name: ghostty
+        state: present
