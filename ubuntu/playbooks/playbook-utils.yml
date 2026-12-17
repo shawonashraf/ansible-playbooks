@@ -42,3 +42,41 @@
       ansible.builtin.apt:
         name: ghostty
         state: present
+
+- name: Configure default terminal
+  hosts: all
+  become: true
+  become_user: "{{ target_user }}"
+
+  tasks:
+    - name: Look up target_user account details
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ target_user }}"
+
+    - name: Check whether target_user has an active D-Bus session
+      ansible.builtin.stat:
+        path: "/run/user/{{ getent_passwd[target_user][1] }}/bus"
+      register: user_dbus_socket
+
+    - name: Set Ghostty as the default GNOME terminal
+      when: user_dbus_socket.stat.exists
+      environment:
+        HOME: "{{ target_user_home | default(getent_passwd[target_user][4], true) }}"
+        XDG_RUNTIME_DIR: "/run/user/{{ getent_passwd[target_user][1] }}"
+        DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ getent_passwd[target_user][1] }}/bus"
+      block:
+        - name: Check current default terminal
+          ansible.builtin.command: >-
+            gsettings get org.gnome.desktop.default-applications.terminal exec
+          register: default_terminal
+          changed_when: false
+          failed_when: false
+
+        - name: Set Ghostty as the default terminal
+          ansible.builtin.command: >-
+            gsettings set org.gnome.desktop.default-applications.terminal exec 'ghostty'
+          changed_when: true
+          when:
+            - default_terminal.rc | default(1) == 0
+            - (default_terminal.stdout | default('') | trim) != "'ghostty'"
