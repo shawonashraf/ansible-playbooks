@@ -164,9 +164,29 @@
         label: "{{ item.name }}"
       when: item.value | length > 0
 
+    - name: Check whether an external SSH signing program is already configured
+      community.general.git_config_info:
+        name: gpg.ssh.program
+        scope: global
+      register: existing_ssh_signing_program
+
+    - name: Keep existing external SSH commit signing
+      ansible.builtin.debug:
+        msg: >-
+          External SSH signing program ({{ existing_ssh_signing_program.config_value }})
+          is already configured; leaving git signing settings untouched.
+      when:
+        - git_signing.enabled
+        - existing_ssh_signing_program.config_value | default('') | length > 0
+
     - name: Set up ssh commit signing
       # The key itself is created by playbook-github, which runs earlier.
-      when: git_signing.enabled
+      # Skip when an external SSH agent/signer (such as 1Password's op-ssh-sign)
+      # is already handling GitHub auth or commit signing.
+      when:
+        - git_signing.enabled
+        - not (github_ssh_external | default(false) | bool)
+        - existing_ssh_signing_program.config_value | default('') | length == 0
       block:
 
         - name: Read the public key
