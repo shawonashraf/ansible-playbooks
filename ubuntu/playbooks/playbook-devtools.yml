@@ -65,6 +65,27 @@
         groups: docker
         append: true
 
+    - name: Install Docker Sandboxes
+      # Installed from the Docker apt repository added above rather than
+      # `get.docker.com | sudo SBX=1 sh`, which would drop a duplicate
+      # docker.list with a conflicting Signed-By next to docker.sources.
+      ansible.builtin.apt:
+        name: docker-sbx
+        state: present
+
+    - name: Ensure kvm group exists
+      ansible.builtin.group:
+        name: kvm
+        system: true
+        state: present
+
+    - name: Add user to kvm group
+      # Required for local Docker Sandboxes microVMs.
+      ansible.builtin.user:
+        name: "{{ target_user }}"
+        groups: kvm
+        append: true
+
     - name: Install Podman Compose
       ansible.builtin.apt:
         name: podman-compose
